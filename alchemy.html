@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Алхимик</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',sans-serif;background:#9b59b6;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+#topBar{background:#8e44ad;padding:10px 20px;display:flex;justify-content:center;align-items:center;gap:25px;border-bottom:3px solid #7d3c98;flex-shrink:0}
+.topIcon{width:42px;height:42px;background:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 2px 5px rgba(0,0,0,.3);cursor:pointer;transition:transform .2s}
+.topIcon:hover{transform:scale(1.1)}
+.topCounter{color:white;font-size:22px;font-weight:bold;display:flex;align-items:center;gap:6px}
+#scrollBar{background:#a569bd;padding:10px 15px;overflow-x:auto;white-space:nowrap;border-bottom:2px solid #8e44ad;flex-shrink:0}
+#scrollBar::-webkit-scrollbar{height:6px}
+#scrollBar::-webkit-scrollbar-thumb{background:#7d3c98;border-radius:3px}
+.scrollItem{display:inline-flex;align-items:center;justify-content:center;margin-right:10px;cursor:pointer;transition:transform .15s}
+.scrollItem:hover{transform:scale(1.15)}
+.scrollIcon{font-size:32px;background:white;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+#mainArea{flex:1;background:#c39bd3;overflow:hidden;position:relative}
+#elementGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px;padding:15px;overflow-y:auto;height:100%;align-content:start}
+#elementGrid::-webkit-scrollbar{width:8px}
+#elementGrid::-webkit-scrollbar-thumb{background:#8e44ad;border-radius:4px}
+.elementCard{background:white;border-radius:12px;padding:6px 4px;text-align:center;cursor:pointer;transition:transform .15s,box-shadow .15s;box-shadow:0 3px 6px rgba(0,0,0,.15);border:3px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:78px;gap:2px}
+.elementCard:hover{transform:translateY(-3px);box-shadow:0 6px 15px rgba(0,0,0,.25)}
+.elementCard:active{transform:scale(.92)}
+.elementCard.new{border-color:#ffd700;animation:newPulse 1s ease-out}
+@keyframes newPulse{0%{box-shadow:0 0 0 0 rgba(255,215,0,.8)}100%{box-shadow:0 0 0 15px rgba(255,215,0,0)}}
+.elementCard .elementIcon{font-size:34px;line-height:1}
+.elementCard .elementName{font-size:10px;line-height:1.1;color:#333;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bottomBar{background:#8e44ad;padding:15px;display:flex;justify-content:center;align-items:center;gap:12px;border-top:3px solid #7d3c98;flex-shrink:0}
+.slot{width:75px;height:75px;background:white;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:45px;box-shadow:0 3px 10px rgba(0,0,0,.3);border:3px solid #a569bd;cursor:pointer;transition:transform .2s,background .3s}
+.slot:hover{transform:scale(1.05)}
+.slot.empty{background:#e8daef;font-size:28px;color:#a569bd}
+.slot.fail{background:#e74c3c;border-color:#c0392b;animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.operator{font-size:36px;color:white;font-weight:bold;text-shadow:2px 2px 4px rgba(0,0,0,.3)}
+#resultSlot{width:75px;height:75px;background:#27ae60;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:45px;box-shadow:0 3px 10px rgba(0,0,0,.3);border:3px solid #229954;cursor:pointer;transition:transform .2s}
+#resultSlot:hover{transform:scale(1.08)}
+#resultSlot.empty{background:#e8daef;border-color:#a569bd;font-size:28px;color:#a569bd}
+#victoryScreen{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.9);display:none;justify-content:center;align-items:center;z-index:1000}
+#victoryContent{background:linear-gradient(135deg,#8e44ad,#9b59b6);padding:50px;border-radius:25px;text-align:center;border:5px solid #ffd700;box-shadow:0 0 50px rgba(255,215,0,.5)}
+#victoryContent h2{color:#ffd700;font-size:52px;margin-bottom:20px}
+#victoryContent p{color:white;font-size:24px;margin-bottom:30px}
+#victoryContent button{padding:18px 45px;font-size:22px;background:#ffd700;color:#333;border:none;border-radius:15px;cursor:pointer;font-weight:bold;margin:5px}
+#resetBtn{background:#e74c3c;color:white}
+</style>
+</head>
+<body>
+<div id="topBar">
+    <div class="topIcon" id="resetIcon" title="Сбросить прогресс">🔄</div>
+    <div class="topCounter">🔬<span id="discoveryCount">4</span>/<span id="totalElements">0</span></div>
+    <div class="topCounter">💡<span id="hintCount">21</span></div>
+    <div class="topIcon">📋</div>
+</div>
+<div id="scrollBar"></div>
+<div id="mainArea"><div id="elementGrid"></div></div>
+<div id="bottomBar">
+    <div class="slot empty" id="slot1">+</div>
+    <div class="operator">+</div>
+    <div class="slot empty" id="slot2">+</div>
+    <div class="operator">=</div>
+    <div id="resultSlot" class="empty">⚗️</div>
+</div>
+<div id="victoryScreen">
+    <div id="victoryContent">
+        <h2>🏆</h2>
+        <p>Все элементы открыты!</p>
+        <button onclick="location.reload()">🔄</button>
+        <button id="resetBtn" onclick="resetProgress()">Сбросить прогресс</button>
+    </div>
+</div>
+<script>
+const E={
+fire:'🔥',water:'💧',earth:'🌍',air:'💨',steam:'☁️',mud:'🟤',lava:'🌋',stone:'🪨',sand:'⏳',glass:'🔷',
+ice:'🧊',plant:'🌱',life:'✨',energy:'⚡',metal:'⚙️',gold:'🥇',bird:'🐦',fish:'🐟',egg:'🥚',dragon:'🐉',
+phoenix:'🦅',worm:'🪱',snow:'❄️',electricity:'🔌',wood:'🪵',leaf:'🍃',tree:'🌳',flower:'🌸',grass:'🌿',
+seed:'🌰',mushroom:'🍄',cactus:'🌵',vine:'🌾',root:'🥕',rock:'🗿',clay:'🏺',brick:'🧱',cement:'🏗️',
+concrete:'🏛️',marble:'🤍',diamond:'💎',ruby:'❤️‍🔥',emerald:'💚',sapphire:'💙',iron:'⛓️',steel:'🔩',
+copper:'🟠',bronze:'🟤',silver:'🥈',oil:'🛢️',gas:'💨',coal:'⬛',plastic:'♻️',rubber:'🔴',paper:'📄',
+leather:'🟫',silk:'🪡',meat:'🥩',milk:'🥛',cheese:'🧀',bread:'🍞',butter:'🧈',sugar:'🍬',salt:'🧂',
+honey:'🍯',chocolate:'🍫',apple:'🍎',banana:'🍌',grape:'🍇',orange:'🍊',lemon:'🍋',berry:'🫐',
+cat:'🐱',dog:'🐶',horse:'🐴',cow:'🐄',pig:'🐷',sheep:'🐑',chicken:'🐔',duck:'🦆',rabbit:'🐰',
+wolf:'🐺',bear:'🐻',lion:'🦁',tiger:'🐯',elephant:'🐘',monkey:'🐒',snake:'🐍',frog:'🐸',turtle:'🐢',
+whale:'🐋',ant:'🐜',bee:'🐝',butterfly:'🦋',spider:'🕷️',crab:'🦀',shrimp:'🦐',octopus:'🐙',
+sun:'☀️',moon:'🌙',star:'⭐',planet:'🪐',comet:'☄️',galaxy:'🌌',blackhole:'🕳️',nebula:'🌠',
+cloud:'☁️',rain:'🌧️',thunder:'⛈️',wind:'🌪️',tornado:'🌪️',hurricane:'🌀',fog:'🌫️',frost:'🥶',hail:'🌨️',
+mountain:'⛰️',volcano:'🌋',cave:'🕳️',river:'🏞️',lake:'🏞️',ocean:'🌊',sea:'🌊',island:'🏝️',
+desert:'🏜️',forest:'🌲',house:'🏠',castle:'🏰',tower:'🗼',bridge:'🌉',road:'🛣️',car:'🚗',
+train:'🚂',ship:'🚢',plane:'✈️',rocket:'🚀',sword:'⚔️',shield:'🛡️',bow:'🏹',hammer:'🔨',
+wand:'🪄',potion:'🧪',elixir:'⚗️',crystal:'🔮',orb:'🔵',scroll:'📜',book:'📚',key:'🔑',
+lock:'🔒',chest:'📦',crown:'👑',music:'🎵',art:'🎨',magic:'🔮',science:'🔬',time:'⏰',
+space:'🌌',void:'⚫',chaos:'🌀',order:'🔷',light:'💡',dark:'🌑',soul:'👻',blood:'🩸',
+bone:'🦴',heart:'❤️',brain:'🧠',eye:'👁️',hand:'✋',foot:'🦶',wing:'🪽',feather:'🪶',
+fur:'🧸',scale:'🐍',shell:'🐚',horn:'🦏',claw:'🦅',fang:'🦷',web:'🕸️',nest:'🪺',hive:'🐝',
+dust:'🌫️',ash:'⚫',smoke:'💨',flame:'🔥',spark:'✨',glow:'🌟',shadow:'🌑',ghost:'👻',
+zombie:'🧟',vampire:'🧛',witch:'🧙',wizard:'🧙‍♂️',fairy:'🧚',angel:'😇',demon:'👿',god:'⚡',
+king:'👑',queen:'👸',knight:'🤺',warrior:'⚔️',mage:'🧙',healer:'💊',farmer:'👨‍🌾',
+city:'🏙️',village:'🏘️',farm:'🌾',mine:'⛏️',market:'🏪',temple:'⛩️',church:'⛪',school:'🏫',
+library:'📚',lab:'🔬',cake:'🎂',pie:'🥧',cookie:'🍪',candy:'🍭',juice:'🧃',wine:'🍷',
+coffee:'☕',soup:'🍲',pizza:'🍕',burger:'🍔',pasta:'🍝',rice:'🍚',sushi:'🍣',coin:'🪙',
+gem:'💎',treasure:'💎',ring:'💍',wheel:'☸️',gear:'⚙️',engine:'🔧',battery:'🔋',wire:'🔌',
+computer:'💻',phone:'📱',robot:'🤖',internet:'🌐',dna:'🧬',atom:'⚛️',plasma:'🔥',fusion:'☀️',
+love:'❤️',hate:'💔',joy:'😄',sad:'😢',anger:'😡',fear:'😨',hope:'🌟',dream:'💭',
+sleep:'😴',wake:'🌅',birth:'👶',death:'💀',human:'🧑',animal:'🐾',machine:'🤖',
+duststorm:'🌪️',sandstorm:'🏜️',beach:'🏖️',oasis:'🌴',canyon:'🏜️',dune:'🏜️',cliff:'🏔️',
+rainbow:'🌈',storm:'⛈️',blizzard:'🌨️',tsunami:'🌊',earthquake:'🌍',flood:'🌊',wildfire:'🔥',
+coral:'🪸',pearl:'🦪',wave:'🌊',moss:'🌿',fern:'🌿',bamboo:'🎋',palm:'🌴',pine:'🌲',
+oak:'🌳',maple:'🍁',pebble:'🪨',gravel:'🪨',boulder:'🪨',geode:'💎',quartz:'💎',
+obsidian:'🖤',basalt:'🪨',granite:'🪨',chalk:'🤍',flint:'🪨',slate:'🪨',
+breeze:'💨',rust:'🟤',ore:'🪨',dirt:'🟤',mold:'🦠',stale:'🍞',soggy:'💧',dry:'🏜️',
+melt:'💧',mix:'🥣',spread:'🧈',whip:'🍦',cream:'🍦',caramel:'🍮',syrup:'🍯',
+brine:'🧂',mineral:'💎',preserve:'🫙',mead:'🍺',wax:'🕯️',sweet:'🍬',
+drink:'🥤',cocoa:'🍫',bar:'🍫',orchard:'🌳',burn:'🔥',smoothie:'🥤',ripe:'🍑',
+bunch:'🍇',raisin:'🍇',grove:'🌳',lemonade:'🍋',sour:'🍋',
+bush:'🌿',patch:'🌿',cobbler:'🥧',kitten:'🐱',puppy:'🐶',herd:'🐄',
+wool:'🧶',flock:'🐑',climb:'🧗',cook:'🍳',swim:'🏊',pond:'🦆',
+burrow:'🕳️',fast:'⚡',den:'🕳️',howl:'🐺',pack:'🐺',cave2:'🕳️',
+roar:'🦁',family:'👨‍👩‍👧',jungle:'🌴',stripe:'🐯',trunk:'🐘',memory:'🧠',
+swing:'🐒',troop:'🐒',hole:'🕳️',slither:'🐍',nest2:'🪺',jump:'🐸',
+colony:'🐜',beach2:'🏖️',breath:'💨',pod:'🐋',hill:'🐜',drown:'💧',
+cocoon:'🦋',web2:'🕸️',sideways:'🦀',school:'🦐',ink:'🐙',jet:'🐙',
+reef:'🪸',bloom:'🪼',float:'🪼',star2:'⭐',supernova:'💥',day:'☀️',
+light2:'💡',solar:'☀️',eclipse:'🌑',tide:'🌊',crater:'🕳️',night:'🌙',
+lunar:'🌙',comet2:'☄️',meteor:'☄️',shooting:'🌠',constellation:'⭐',
+atmosphere:'🌍',tail:'☄️',shower:'🌠',quasar:'🌌',world:'🌍',cosmos:'🌌',
+universe:'🌌',nothing:'⚫',empty:'⚪',collapse:'🕳️',singularity:'⚫',bigbang:'💥',
+trail:'☄️',magic2:'🔮',wind2:'💨',sky:'☁️',mist:'🌫️',monsoon:'🌧️',
+lightning:'⚡',quake:'🌍',boom:'💥',hot:'🔥',gale:'💨',inferno:'🔥',
+waterspout:'🌊',debris:'🪨',cyclone:'🌀',twister:'🌪️',disaster:'💥',
+erosion:'🪨',catastrophe:'💥',haze:'🌫️',damp:'💧',morning:'🌅',drop:'💧',
+frozen:'🧊',cold:'🥶',winter:'❄️',damage:'💥',peak:'⛰️',range:'⛰️',
+eruption:'🌋',chain:'🌋',underground:'🕳️',echo:'🔊',labyrinth:'🕳️',
+valley:'🏞️',delta:'🏞️',shore:'🏖️',paradise:'🏝️',archipelago:'🏝️',
+sahara:'🏜️',rainforest:'🌴',oxygen:'💨',foundation:'🧱',draft:'💨',
+moat:'🏰',kingdom:'👑',tank:'🛡️',high:'🗼',network:'🌐',slippery:'💧',
+highway:'🛣️',traffic:'🚗',track:'🚂',railway:'🚂',sail:'⛵',dock:'⚓',
+fleet:'🚢',crash:'💥',runway:'🛫',airline:'✈️',splash:'💦',pad:'🚀',
+space2:'🌌',mission:'🚀',battle:'⚔️',fortress:'🏰',archery:'🏹',volley:'🏹',
+phalanx:'⚔️',logging:'🪵',smith:'🔨',quarry:'⛏️',excavation:'⛏️',spell:'🪄',
+explode:'💥',dilute:'💧',fume:'💨',immortal:'✨',clear:'💎',mine2:'⛏️',
+shine:'✨',prism:'🔮',reflect:'💎',sphere:'🔵',unroll:'📜',library2:'📚',
+read:'📖',knowledge:'📚',unlock:'🔓',master:'🔑',click:'🔒',vault:'🔒',
+open:'📦',rule:'👑',empire:'👑',melody:'🎵',rhythm:'🎵',passion:'❤️',
+flow:'💧',symphony:'🎼',sculpture:'🗿',inspiration:'💡',masterpiece:'🎨',
+roots:'🌱',words:'📝',epic:'📜',ground:'🌍',ballet:'💃',drama:'🎭',
+stage:'🎭',audience:'👥',culture:'🎭',story:'📖',project:'🎬',cinema:'🎬',
+board:'🎲',fun:'🎉',tournament:'🏆',field:'⚽',olympics:'🏅',power2:'⚡',
+heal:'💊',nature:'🌿',discovery:'🔬',technology:'💻',heat:'🔥',age:'👴',
+moment:'⏰',eternity:'♾️',energy2:'⚡',abyss:'🕳️',explosion:'💥',
+entropy:'🌀',structure:'🏗️',pattern:'🔷',harmony:'🎵',bright:'💡',
+shadow2:'🌑',ray:'☀️',sun2:'☀️',deep:'🌊',holy:'😇',pure:'🤍',
+bless:'😇',angel2:'😇',heaven:'😇',curse:'👿',hell:'👿',spirit:'👻',
+tear:'💧',grave:'🪦',afterlife:'👻',scent:'👃',bleach:'🤍',fossil:'🦴',
+skeleton:'💀',idea:'💡',thought:'💭',dream2:'💭',mind:'🧠',vision:'👁️',
+sight:'👁️',touch:'✋',clap:'👏',step:'👣',walk:'🚶',flight:'🕊️',
+coat:'🧥',armor:'🛡️',dragon2:'🐉',ivory:'🦷',sound:'🔊',trumpet:'🎺',
+scratch:'🐱',sharp:'🗡️',predator:'🐺',bite:'🦷',vampire2:'🧛',trap:'🕸️',
+spider2:'🕷️',home:'🏠',buzz:'🐝',swarm:'🐝',nothing2:'⚫',lye:'🧪',
+fertilizer:'🌱',volcano2:'🌋',flame2:'🔥',soot:'⚫',ignite:'🔥',fizzle:'💦',
+stone2:'🪨',biolum:'🌊',aurora:'🌈',laser:'🔦',refract:'💎',xray:'🩻',
+gamma:'☢️',radiation:'☢️',reflection:'🪞',silhouette:'🌑',ectoplasm:'👻',
+haunt:'👻',poltergeist:'👻',groan:'🧟',horde:'🧟',coffin:'⚰️',bat:'🦇',
+clan:'🧛',moon2:'🌙',coven:'🧙',cauldron:'🫕',fireball:'🔥',earthquake2:'🌍',
+archmage:'🧙',sparkle:'✨',garden:'🌸',miracle:'✨',divine:'😇',possess:'👿',
+underworld:'👿',legion:'👿',pantheon:'⚡',throne:'👑',order2:'🔷',charge:'⚡',
+victory:'🏆',army:'⚔️',herb:'🌿',hospital:'🏥',crop:'🌾',bustle:'🏪',
+economy:'💰',pray:'🙏',religion:'⛪',faith:'⛪',learn:'📚',education:'🎓',
+wisdom:'📚',experiment:'🔬',bakery:'🥐',party:'🎉',aroma:'☕',bake:'🥧',
+crumb:'🍪',jar:'🫙',shop:'🏪',blend:'🥤',vineyard:'🍇',foam:'🍺',brewery:'🍺',
+brew:'☕',ceremony:'🍵',bean:'☕',cafe:'☕',bowl:'🍲',feast:'🍲',wilt:'🥬',
+wash:'🥬',meal:'🍽️',pizzeria:'🍕',grill:'🍖',fastfood:'🍔',crispy:'🍟',
+italian:'🍝',asian:'🍚',ramen:'🍜',japanese:'🍣',rich:'💰',flip:'🪙',
+wealth:'💰',legend:'📜',fortune:'💰',mystery:'🔮',museum:'🏛️',ancient:'🏛️',
+history:'📜',marriage:'💍',royal:'👑',elegant:'💍',vehicle:'🚗',clockwork:'⚙️',
+bounce:'🌀',coil:'🌀',mechanism:'⚙️',move:'🕹️',lift:'🏗️',rope:'🪢',
+crane:'🏗️',factory:'🏭',spin:'🌀',industry:'🏭',short:'⚡',circuit2:'💻',
+signal:'📡',transmit:'📡',information:'📊',debug:'🐛',run:'▶️',program:'💻',
+break:'💥',exploit:'👨‍💻',cyber:'💻',spread:'🦠',airborne:'🦠',pandemic:'🦠',
+clean:'🧹',protect:'🛡️',security:'🛡️',evolve:'🦎',mutate:'🧬',clone2:'🐑',
+grow:'🌱',divide:'🦠',organism:'🦠',trait:'🧬',species:'🦎',copy:'📋',
+duplicate:'📋',adapt:'🦎',biodiversity:'🌿',end:'🏁',mass:'💀',paleontology:'🦴',
+preserve2:'🫙',sticky:'🟤',asphalt:'🛣️',split:'⚛️',matter:'⚛️',
+molecule2:'🔬',dissolve:'💧',compound:'🧪',current:'⚡',acid:'🧪',
+positive:'➕',nucleus:'⚛️',neutral:'⚪',stable:'⚪',isotope:'⚛️',
+tiny:'🔬',fundamental:'⚛️',proton:'➕',wave2:'🌊',ghost2:'👻',invisible:'👻',
+dark2:'🌑',ionize:'⚡',melt2:'💧',butterfly2:'🦋',war:'⚔️',happy:'😄',
+smile:'😊',laugh:'😄',celebration:'🎉',sigh:'😢',depression:'😢',rage:'😡',
+sweat:'💦',panic:'😨',terror:'😱',faith2:'🙏',fantasy:'🦄',imagination:'💭',
+bed:'🛏️',breathe:'💨',coma:'😴',amniotic:'💧',born:'👶',first:'1️⃣',
+twins:'👶',apocalypse:'💀',wrinkle:'👴',elder2:'👴',teen:'🧑‍🎤',
+work:'💼',ancestor:'👴',warm:'🌡️',bath:'🛁',crawl:'👶',cry:'😢',
+play:'🎮',friend:'👫',rebel:'✊',mood:'😐',gang:'👥',legacy:'📜',
+society:'👥',wild:'🐾',ecosystem:'🌍',photosynthesize:'🌿',ground2:'🌍',
+myth:'📜',monster:'👹',arctic:'❄️',tropical:'🌴',humid:'💧',equator:'🌍',
+sunrise:'🌅',orient:'🧭',sunset:'🌇',occident:'🧭',rise:'⬆️',fall:'⬇️',
+sink:'⬇️',descend:'⬇️',counter:'↩️',remain:'📦',past:'⏳',correct:'✅',
+core:'🎯',middle:'🎯',border:'📐',start:'▶️',origin:'🌱',final:'🏁',
+silence:'🤫',halt:'⏹️',dam:'🌊',wall:'🧱',still:'⏸️',wait:'⏳',
+rest:'😴',archive:'📁',back:'⏪',progress:'📈',advance:'▶️',cycle:'🔄',
+circle:'⭕',round:'⭕',infinity:'♾️',two:'2️⃣',pair:'👫',couple:'💑',
+double:'✖️',four:'4️⃣',trio:'3️⃣',triangle:'🔺',triple:'✖️',nine:'9️⃣',
+square:'🟦',corner:'📐',quadruple:'✖️',sixteen:'🔟',hand2:'✋',quintuple:'✖️',
+ten:'🔟',hex:'⬡',cube:'🧊',sextuple:'✖️',twelve:'🔟',lucky:'🍀',
+week:'📅',septuple:'✖️','forty-nine':'7️⃣',octo:'8️⃣',octuple:'✖️','sixty-four':'8️⃣',
+nonuple:'✖️','eighty-one':'9️⃣',decade:'📅',decuple:'✖️',hundred:'💯',
+crimson:'❤️',pink:'🩷',purple:'🟣',cyan:'🩵',navy:'🔵',indigo:'🟣',
+yellow:'🟡',teal:'🩵',emerald2:'💚',lemon:'🍋',gold2:'🟡',peach:'🍑',
+carrot:'🥕',tangerine:'🍊',violet:'🟣',lavender:'🟣',plum:'🟣',rose:'🌹',
+flamingo:'🦩',magenta:'🟣',soil:'🟤',chocolate2:'🍫',ink:'🖋️',
+milk2:'🥛',chalk2:'🤍',pure2:'🤍',lava2:'🌋',freeze:'🥶',tepid:'🌡️',
+comfort:'🛋️',summer:'☀️',refresh:'💧',shade:'🌳',autumn:'🍂',thirst:'💧',
+drought:'🏜️',soak:'💧',humidity:'💧',solid:'🪨',gentle:'🌸',cushion:'🛋️',
+gravity:'🌍',swift:'⚡',rush:'💨',drift:'🌊',turtle2:'🐢',giant:'🦣',
+skyscraper:'🏙️',shallow:'🏖️',low:'⬇️',brief:'⏱️',stumpy:'🪵',vast:'🌊',
+tight:'🤏',surface:'🌊',antique:'🏺',sprout:'🌱',tech:'💻',tomorrow:'🌅',
+today:'📅',era:'📅',eon:'♾️',toast:'🍞',soggy2:'💧',mold2:'🦠',stale2:'🍞',
+bakery2:'🥐',sweet2:'🍬',fluffy:'☁️',bake2:'🥧',aroma2:'☕',crumb2:'🍪',
+jar2:'🫙',shop2:'🏪',dilute2:'💧',dissolve2:'💧',sweet3:'🍬',blend2:'🥤',
+grape2:'🍇',vineyard2:'🍇',foam2:'🍺',brewery2:'🍺',brew2:'☕',ceremony2:'🍵',
+bean2:'☕',cafe2:'☕',bowl2:'🍲',feast2:'🍲',wilt2:'🥬',wash2:'🥬',
+meal2:'🍽️',pizzeria2:'🍕',grill2:'🍖',fastfood2:'🍔',crispy2:'🍟',
+italian2:'🍝',asian2:'🍚',ramen2:'🍜',japanese2:'🍣',rich2:'💰',flip2:'🪙',
+wealth2:'💰',legend2:'📜',fortune2:'💰',mystery2:'🔮',museum2:'🏛️',
+ancient2:'🏛️',history2:'📜',marriage2:'💍',royal2:'👑',elegant2:'💍',
+vehicle2:'🚗',clockwork2:'⚙️',bounce2:'🌀',coil2:'🌀',mechanism2:'⚙️',
+move2:'🕹️',lift2:'🏗️',rope2:'🪢',crane2:'🏗️',factory2:'🏭',spin2:'🌀',
+industry2:'🏭',short2:'⚡',circuit3:'💻',signal2:'📡',transmit2:'📡',
+information2:'📊',debug2:'🐛',run2:'▶️',program2:'💻',break2:'💥',
+exploit2:'👨‍💻',cyber2:'💻',spread2:'🦠',airborne2:'🦠',pandemic2:'🦠',
+clean2:'🧹',protect2:'🛡️',security2:'🛡️',evolve2:'🦎',mutate2:'🧬',
+clone3:'🐑',grow2:'🌱',divide2:'🦠',organism2:'🦠',trait2:'🧬',species2:'🦎',
+copy2:'📋',duplicate2:'📋',adapt2:'🦎',biodiversity2:'🌿',end2:'🏁',
+mass2:'💀',paleontology2:'🦴',preserve3:'🫙',sticky2:'🟤',asphalt2:'🛣️',
+split2:'⚛️',matter2:'⚛️',molecule3:'🔬',dissolve3:'💧',compound2:'🧪',
+current2:'⚡',acid2:'🧪',positive2:'➕',nucleus2:'⚛️',neutral2:'⚪',
+stable2:'⚪',isotope2:'⚛️',tiny2:'🔬',fundamental2:'⚛️',proton2:'➕',
+wave3:'🌊',ghost3:'👻',invisible2:'👻',dark3:'🌑',ionize2:'⚡',melt3:'💧',
+butterfly3:'🦋',war2:'⚔️',happy2:'😄',smile2:'😊',laugh2:'😄',
+celebration2:'🎉',sigh2:'😢',depression2:'😢',rage2:'😡',sweat2:'💦',
+panic2:'😨',terror2:'😱',faith3:'🙏',fantasy2:'🦄',imagination2:'💭',
+bed2:'🛏️',breathe2:'💨',coma2:'😴',amniotic2:'💧',born2:'👶',first2:'1️⃣',
+twins2:'👶',apocalypse2:'💀',wrinkle2:'👴',elder3:'👴',teen2:'🧑‍🎤',
+work2:'💼',ancestor2:'👴',warm2:'🌡️',bath2:'🛁',crawl2:'👶',cry2:'😢',
+play2:'🎮',friend2:'👫',rebel2:'✊',mood2:'😐',gang2:'👥',legacy2:'📜',
+society2:'👥',wild2:'🐾',ecosystem2:'🌍',photosynthesize2:'🌿',ground3:'🌍',
+myth2:'📜',monster2:'👹',arctic2:'❄️',tropical2:'🌴',humid2:'💧',equator2:'🌍',
+sunrise2:'🌅',orient2:'🧭',sunset2:'🌇',occident2:'🧭',rise2:'⬆️',fall2:'⬇️',
+sink2:'⬇️',descend2:'⬇️',counter2:'↩️',remain2:'📦',past2:'⏳',correct2:'✅',
+core2:'🎯',middle2:'🎯',border2:'📐',start2:'▶️',origin2:'🌱',final2:'🏁',
+silence2:'🤫',halt2:'⏹️',dam2:'🌊',wall2:'🧱',still2:'⏸️',wait2:'⏳',
+rest2:'😴',archive2:'📁',back2:'⏪',progress2:'📈',advance2:'▶️',cycle2:'🔄',
+circle2:'⭕',round2:'⭕',infinity2:'♾️'
+};
+
+const N={
+fire:'Огонь',water:'Вода',earth:'Земля',air:'Воздух',steam:'Пар',mud:'Грязь',lava:'Лава',stone:'Камень',sand:'Песок',glass:'Стекло',
+ice:'Лёд',plant:'Растение',life:'Жизнь',energy:'Энергия',metal:'Металл',gold:'Золото',bird:'Птица',fish:'Рыба',egg:'Яйцо',dragon:'Дракон',
+phoenix:'Феникс',worm:'Червь',snow:'Снег',electricity:'Электричество',wood:'Дерево',leaf:'Лист',tree:'Дерево',flower:'Цветок',grass:'Трава',
+seed:'Семя',mushroom:'Гриб',cactus:'Кактус',vine:'Лоза',root:'Корень',rock:'Скала',clay:'Глина',brick:'Кирпич',cement:'Цемент',
+concrete:'Бетон',marble:'Мрамор',diamond:'Алмаз',ruby:'Рубин',emerald:'Изумруд',sapphire:'Сапфир',iron:'Железо',steel:'Сталь',
+copper:'Медь',bronze:'Бронза',silver:'Серебро',oil:'Нефть',gas:'Газ',coal:'Уголь',plastic:'Пластик',rubber:'Резина',paper:'Бумага',
+leather:'Кожа',silk:'Шёлк',meat:'Мясо',milk:'Молоко',cheese:'Сыр',bread:'Хлеб',butter:'Масло',sugar:'Сахар',salt:'Соль',
+honey:'Мёд',chocolate:'Шоколад',apple:'Яблоко',banana:'Банан',grape:'Виноград',orange:'Апельсин',lemon:'Лимон',berry:'Ягода',
+cat:'Кот',dog:'Собака',horse:'Лошадь',cow:'Корова',pig:'Свинья',sheep:'Овца',chicken:'Курица',duck:'Утка',rabbit:'Кролик',
+wolf:'Волк',bear:'Медведь',lion:'Лев',tiger:'Тигр',elephant:'Слон',monkey:'Обезьяна',snake:'Змея',frog:'Лягушка',turtle:'Черепаха',
+whale:'Кит',ant:'Муравей',bee:'Пчела',butterfly:'Бабочка',spider:'Паук',crab:'Краб',shrimp:'Креветка',octopus:'Осьминог',
+sun:'Солнце',moon:'Луна',star:'Звезда',planet:'Планета',comet:'Комета',galaxy:'Галактика',blackhole:'Чёрная дыра',nebula:'Туманность',
+cloud:'Облако',rain:'Дождь',thunder:'Гром',wind:'Ветер',tornado:'Торнадо',hurricane:'Ураган',fog:'Туман',frost:'Мороз',hail:'Град',
+mountain:'Гора',volcano:'Вулкан',cave:'Пещера',river:'Река',lake:'Озеро',ocean:'Океан',sea:'Море',island:'Остров',
+desert:'Пустыня',forest:'Лес',house:'Дом',castle:'Замок',tower:'Башня',bridge:'Мост',road:'Дорога',car:'Машина',
+train:'Поезд',ship:'Корабль',plane:'Самолёт',rocket:'Ракета',sword:'Меч',shield:'Щит',bow:'Лук',hammer:'Молот',
+wand:'Посох',potion:'Зелье',elixir:'Эликсир',crystal:'Кристалл',orb:'Сфера',scroll:'Свиток',book:'Книга',key:'Ключ',
+lock:'Замок',chest:'Сундук',crown:'Корона',music:'Музыка',art:'Искусство',magic:'Магия',science:'Наука',time:'Время',
+space:'Космос',void:'Пустота',chaos:'Хаос',order:'Порядок',light:'Свет',dark:'Тьма',soul:'Душа',blood:'Кровь',
+bone:'Кость',heart:'Сердце',brain:'Мозг',eye:'Глаз',hand:'Рука',foot:'Нога',wing:'Крыло',feather:'Перо',
+fur:'Мех',scale:'Чешуя',shell:'Ракушка',horn:'Рог',claw:'Коготь',fang:'Клык',web:'Паутина',nest:'Гнездо',hive:'Улей',
+dust:'Пыль',ash:'Пепел',smoke:'Дым',flame:'Пламя',spark:'Искра',glow:'Свечение',shadow:'Тень',ghost:'Призрак',
+zombie:'Зомби',vampire:'Вампир',witch:'Ведьма',wizard:'Волшебник',fairy:'Фея',angel:'Ангел',demon:'Демон',god:'Бог',
+king:'Король',queen:'Королева',knight:'Рыцарь',warrior:'Воин',mage:'Маг',healer:'Целитель',farmer:'Фермер',
+city:'Город',village:'Деревня',farm:'Ферма',mine:'Шахта',market:'Рынок',temple:'Храм',church:'Церковь',school:'Школа',
+library:'Библиотека',lab:'Лаборатория',cake:'Торт',pie:'Пирог',cookie:'Печенье',candy:'Конфета',juice:'Сок',wine:'Вино',
+coffee:'Кофе',soup:'Суп',pizza:'Пицца',burger:'Бургер',pasta:'Паста',rice:'Рис',sushi:'Суши',coin:'Монета',
+gem:'Самоцвет',treasure:'Сокровище',ring:'Кольцо',wheel:'Колесо',gear:'Шестерня',engine:'Двигатель',battery:'Батарея',wire:'Провод',
+computer:'Компьютер',phone:'Телефон',robot:'Робот',internet:'Интернет',dna:'ДНК',atom:'Атом',plasma:'Плазма',fusion:'Синтез',
+love:'Любовь',hate:'Ненависть',joy:'Радость',sad:'Грусть',anger:'Гнев',fear:'Страх',hope:'Надежда',dream:'Мечта',
+sleep:'Сон',wake:'Пробуждение',birth:'Рождение',death:'Смерть',human:'Человек',animal:'Животное',machine:'Машина',
+duststorm:'Пыльная буря',sandstorm:'Песчаная буря',beach:'Пляж',oasis:'Оазис',canyon:'Каньон',dune:'Дюна',cliff:'Утёс',
+rainbow:'Радуга',storm:'Шторм',blizzard:'Метель',tsunami:'Цунами',earthquake:'Землетрясение',flood:'Наводнение',wildfire:'Пожар',
+coral:'Коралл',pearl:'Жемчуг',wave:'Волна',moss:'Мох',fern:'Папоротник',bamboo:'Бамбук',palm:'Пальма',pine:'Сосна',
+oak:'Дуб',maple:'Клён',pebble:'Галька',gravel:'Гравий',boulder:'Валун',geode:'Жеода',quartz:'Кварц',
+obsidian:'Обсидиан',basalt:'Базальт',granite:'Гранит',chalk:'Мел',flint:'Кремень',slate:'Сланец',
+breeze:'Бриз',rust:'Ржавчина',ore:'Руда',dirt:'Земля',mold:'Плесень',stale:'Чёрствый',soggy:'Мокрый',dry:'Сухой',
+melt:'Талая вода',mix:'Смесь',spread:'Намазка',whip:'Взбитое',cream:'Сливки',caramel:'Карамель',syrup:'Сироп',
+brine:'Рассол',mineral:'Минерал',preserve:'Консервы',mead:'Медовуха',wax:'Воск',sweet:'Сладость',
+drink:'Напиток',cocoa:'Какао',bar:'Плитка',orchard:'Сад',burn:'Ожог',smoothie:'Смузи',ripe:'Спелое',
+bunch:'Гроздь',raisin:'Изюм',grove:'Роща',lemonade:'Лимонад',sour:'Кислое',
+bush:'Куст',patch:'Грядка',cobbler:'Пирог',kitten:'Котёнок',puppy:'Щенок',herd:'Стадо',
+wool:'Шерсть',flock:'Стая',climb:'Лазание',cook:'Готовка',swim:'Плавание',pond:'Пруд',
+burrow:'Нора',fast:'Быстрота',den:'Логово',howl:'Вой',pack:'Стая',cave2:'Пещера',
+roar:'Рёв',family:'Семья',jungle:'Джунгли',stripe:'Полоса',trunk:'Хобот',memory:'Память',
+swing:'Качели',troop:'Отряд',hole:'Дыра',slither:'Ползание',nest2:'Гнездо',jump:'Прыжок',
+colony:'Колония',beach2:'Пляж',breath:'Дыхание',pod:'Косяк',hill:'Холм',drown:'Утопление',
+cocoon:'Кокон',web2:'Паутина',sideways:'Боком',school:'Косяк',ink:'Чернила',jet:'Реакция',
+reef:'Риф',bloom:'Цветение',float:'Плавание',star2:'Звезда',supernova:'Сверхновая',day:'День',
+light2:'Свет',solar:'Солнечный',eclipse:'Затмение',tide:'Прилив',crater:'Кратер',night:'Ночь',
+lunar:'Лунный',comet2:'Комета',meteor:'Метеор',shooting:'Падающая',constellation:'Созвездие',
+atmosphere:'Атмосфера',tail:'Хвост',shower:'Дождь',quasar:'Квазар',world:'Мир',cosmos:'Космос',
+universe:'Вселенная',nothing:'Ничто',empty:'Пустота',collapse:'Коллапс',singularity:'Сингулярность',bigbang:'Большой взрыв',
+trail:'След',magic2:'Магия',wind2:'Ветер',sky:'Небо',mist:'Дымка',monsoon:'Муссон',
+lightning:'Молния',quake:'Трясение',boom:'Бум',hot:'Жара',gale:'Шквал',inferno:'Ад',
+waterspout:'Водяной смерч',debris:'Обломки',cyclone:'Циклон',twister:'Смерч',disaster:'Катастрофа',
+erosion:'Эрозия',catastrophe:'Катаклизм',haze:'Мгла',damp:'Сырой',morning:'Утро',drop:'Капля',
+frozen:'Мёрзлый',cold:'Холод',winter:'Зима',damage:'Урон',peak:'Пик',range:'Хребет',
+eruption:'Извержение',chain:'Цепь',underground:'Подземелье',echo:'Эхо',labyrinth:'Лабиринт',
+valley:'Долина',delta:'Дельта',shore:'Берег',paradise:'Рай',archipelago:'Архипелаг',
+sahara:'Сахара',rainforest:'Тропики',oxygen:'Кислород',foundation:'Фундамент',draft:'Сквозняк',
+moat:'Ров',kingdom:'Королевство',tank:'Танк',high:'Высота',network:'Сеть',slippery:'Скользкий',
+highway:'Шоссе',traffic:'Пробка',track:'Путь',railway:'Железная дорога',sail:'Парус',dock:'Док',
+fleet:'Флот',crash:'Крушение',runway:'ВПП',airline:'Авиа',splash:'Всплеск',pad:'Площадка',
+space2:'Космос',mission:'Миссия',battle:'Битва',fortress:'Крепость',archery:'Стрельба',volley:'Залп',
+phalanx:'Фаланга',logging:'Лесозаготовка',smith:'Кузнец',quarry:'Карьер',excavation:'Раскопки',spell:'Заклинание',
+explode:'Взрыв',dilute:'Разбавление',fume:'Испарения',immortal:'Бессмертие',clear:'Ясность',mine2:'Шахта',
+shine:'Блеск',prism:'Призма',reflect:'Отражение',sphere:'Сфера',unroll:'Развёртка',library2:'Библиотека',
+read:'Чтение',knowledge:'Знание',unlock:'Разблокировка',master:'Мастер',click:'Щелчок',vault:'Хранилище',
+open:'Открытие',rule:'Правление',empire:'Империя',melody:'Мелодия',rhythm:'Ритм',passion:'Страсть',
+flow:'Поток',symphony:'Симфония',sculpture:'Скульптура',inspiration:'Вдохновение',masterpiece:'Шедевр',
+roots:'Корни',words:'Слова',epic:'Эпос',ground:'Почва',ballet:'Балет',drama:'Драма',
+stage:'Сцена',audience:'Аудитория',culture:'Культура',story:'История',project:'Проект',cinema:'Кино',
+board:'Доска',fun:'Веселье',tournament:'Турнир',field:'Поле',olympics:'Олимпиада',power2:'Сила',
+heal:'Исцеление',nature:'Природа',discovery:'Открытие',technology:'Технология',heat:'Жар',age:'Возраст',
+moment:'Момент',eternity:'Вечность',energy2:'Энергия',abyss:'Бездна',explosion:'Взрыв',
+entropy:'Энтропия',structure:'Структура',pattern:'Узор',harmony:'Гармония',bright:'Яркость',
+shadow2:'Тень',ray:'Луч',sun2:'Солнце',deep:'Глубина',holy:'Святой',pure:'Чистота',
+bless:'Благословение',angel2:'Ангел',heaven:'Рай',curse:'Проклятие',hell:'Ад',spirit:'Дух',
+tear:'Слеза',grave:'Могила',afterlife:'Загробная жизнь',scent:'Запах',bleach:'Отбеливатель',fossil:'Ископаемое',
+skeleton:'Скелет',idea:'Идея',thought:'Мысль',dream2:'Мечта',mind:'Разум',vision:'Видение',
+sight:'Зрение',touch:'Касание',clap:'Хлопок',step:'Шаг',walk:'Ходьба',flight:'Полёт',
+coat:'Пальто',armor:'Доспех',dragon2:'Дракон',ivory:'Слоновая кость',sound:'Звук',trumpet:'Труба',
+scratch:'Царапина',sharp:'Острота',predator:'Хищник',bite:'Укус',vampire2:'Вампир',trap:'Ловушка',
+spider2:'Паук',home:'Дом',buzz:'Жужжание',swarm:'Рой',nothing2:'Ничто',lye:'Щёлочь',
+fertilizer:'Удобрение',volcano2:'Вулкан',flame2:'Пламя',soot:'Сажа',ignite:'Воспламенение',fizzle:'Шипение',
+stone2:'Камень',biolum:'Биолюм',aurora:'Сияние',laser:'Лазер',refract:'Преломление',xray:'Рентген',
+gamma:'Гамма',radiation:'Радиация',reflection:'Отражение',silhouette:'Силуэт',ectoplasm:'Эктоплазма',
+haunt:'Преследование',poltergeist:'Полтергейст',groan:'Стон',horde:'Орда',coffin:'Гроб',bat:'Летучая мышь',
+clan:'Клан',moon2:'Луна',coven:'Шабаш',cauldron:'Котёл',fireball:'Огненный шар',earthquake2:'Землетрясение',
+archmage:'Архимаг',sparkle:'Блеск',garden:'Сад',miracle:'Чудо',divine:'Божественный',possess:'Одержимость',
+underworld:'Подземный мир',legion:'Легион',pantheon:'Пантеон',throne:'Трон',order2:'Порядок',charge:'Заряд',
+victory:'Победа',army:'Армия',herb:'Трава',hospital:'Больница',crop:'Урожай',bustle:'Суета',
+economy:'Экономика',pray:'Молитва',religion:'Религия',faith:'Вера',learn:'Обучение',education:'Образование',
+wisdom:'Мудрость',experiment:'Эксперимент',bakery:'Пекарня',party:'Вечеринка',aroma:'Аромат',bake:'Выпечка',
+crumb:'Крошка',jar:'Банка',shop:'Магазин',blend:'Смесь',vineyard:'Виноградник',foam:'Пена',brewery:'Пивоварня',
+brew:'Заваривание',ceremony:'Церемония',bean:'Боб',cafe:'Кафе',bowl:'Миска',feast:'Пир',wilt:'Увядание',
+wash:'Мытьё',meal:'Еда',pizzeria:'Пиццерия',grill:'Гриль',fastfood:'Фастфуд',crispy:'Хрустящее',
+italian:'Итальянское',asian:'Азиатское',ramen:'Рамен',japanese:'Японское',rich:'Богатство',flip:'Подбрасывание',
+wealth:'Богатство',legend:'Легенда',fortune:'Удача',mystery:'Тайна',museum:'Музей',ancient:'Древность',
+history:'История',marriage:'Брак',royal:'Королевский',elegant:'Элегантность',vehicle:'Транспорт',clockwork:'Механизм',
+bounce:'Отскок',coil:'Катушка',mechanism:'Механизм',move:'Движение',lift:'Подъём',rope:'Верёвка',
+crane:'Кран',factory:'Фабрика',spin:'Вращение',industry:'Промышленность',short:'Короткое замыкание',circuit2:'Схема',
+signal:'Сигнал',transmit:'Передача',information:'Информация',debug:'Отладка',run:'Запуск',program:'Программа',
+break:'Перерыв',exploit:'Эксплойт',cyber:'Кибер',spread:'Распространение',airborne:'Воздушный',pandemic:'Пандемия',
+clean:'Чистка',protect:'Защита',security:'Безопасность',evolve:'Эволюция',mutate:'Мутация',clone2:'Клон',
+grow:'Рост',divide:'Деление',organism:'Организм',trait:'Признак',species:'Вид',copy:'Копия',
+duplicate:'Дубликат',adapt:'Адаптация',biodiversity:'Биоразнообразие',end:'Конец',mass:'Масса',paleontology:'Палеонтология',
+preserve2:'Консервация',sticky:'Липкость',asphalt:'Асфальт',split:'Расщепление',matter:'Материя',
+molecule2:'Молекула',dissolve:'Растворение',compound:'Соединение',current:'Ток',acid:'Кислота',
+positive:'Положительный',nucleus:'Ядро',neutral:'Нейтральный',stable:'Стабильный',isotope:'Изотоп',
+tiny:'Крошечный',fundamental:'Фундаментальный',proton:'Протон',wave2:'Волна',ghost2:'Призрак',invisible:'Невидимый',
+dark2:'Тьма',ionize:'Ионизация',melt2:'Плавление',butterfly2:'Бабочка',war:'Война',happy:'Счастье',
+smile:'Улыбка',laugh:'Смех',celebration:'Праздник',sigh:'Вздох',depression:'Депрессия',rage:'Ярость',
+sweat:'Пот',panic:'Паника',terror:'Ужас',faith2:'Вера',fantasy:'Фантазия',imagination:'Воображение',
+bed:'Кровать',breathe:'Дыхание',coma:'Кома',amniotic:'Амниотический',born:'Рождённый',first:'Первый',
+twins:'Близнецы',apocalypse:'Апокалипсис',wrinkle:'Морщина',elder2:'Старейшина',teen:'Подросток',
+work:'Работа',ancestor:'Предок',warm:'Тепло',bath:'Ванна',crawl:'Ползание',cry:'Плач',
+play:'Игра',friend:'Друг',rebel:'Бунтарь',mood:'Настроение',gang:'Банда',legacy:'Наследие',
+society:'Общество',wild:'Дикость',ecosystem:'Экосистема',photosynthesize:'Фотосинтез',ground2:'Земля',
+myth:'Миф',monster:'Монстр',arctic:'Арктика',tropical:'Тропики',humid:'Влажность',equator:'Экватор',
+sunrise:'Рассвет',orient:'Восток',sunset:'Закат',occident:'Запад',rise:'Подъём',fall:'Падение',
+sink:'Погружение',descend:'Спуск',counter:'Счётчик',remain:'Остаток',past:'Прошлое',correct:'Правильный',
+core:'Ядро',middle:'Середина',border:'Граница',start:'Начало',origin:'Происхождение',final:'Финал',
+silence:'Тишина',halt:'Остановка',dam:'Плотина',wall:'Стена',still:'Покой',wait:'Ожидание',
+rest:'Отдых',archive:'Архив',back:'Назад',progress:'Прогресс',advance:'Продвижение',cycle:'Цикл',
+circle:'Круг',round:'Раунд',infinity:'Бесконечность',two:'Два',pair:'Пара',couple:'Пара',
+double:'Двойной',four:'Четыре',trio:'Трио',triangle:'Треугольник',triple:'Тройной',nine:'Девять',
+square:'Квадрат',corner:'Угол',quadruple:'Четверной',sixteen:'Шестнадцать',hand2:'Рука',quintuple:'Пятерной',
+ten:'Десять',hex:'Шестиугольник',cube:'Куб',sextuple:'Шестерной',twelve:'Двенадцать',lucky:'Удача',
+week:'Неделя',septuple:'Семёрной','forty-nine':'Сорок девять',octo:'Восемь',octuple:'Восьмерной','sixty-four':'Шестьдесят четыре',
+nonuple:'Девятерной','eighty-one':'Восемьдесят один',decade:'Десятилетие',decuple:'Десятерной',hundred:'Сто',
+crimson:'Малиновый',pink:'Розовый',purple:'Фиолетовый',cyan:'Бирюзовый',navy:'Тёмно-синий',indigo:'Индиго',
+yellow:'Жёлтый',teal:'Бирюзовый',emerald2:'Изумруд',lemon:'Лимон',gold2:'Золотой',peach:'Персик',
+carrot:'Морковь',tangerine:'Мандарин',violet:'Фиалка',lavender:'Лаванда',plum:'Слива',rose:'Роза',
+flamingo:'Фламинго',magenta:'Пурпурный',soil:'Почва',chocolate2:'Шоколад',ink:'Чернила',
+milk2:'Молоко',chalk2:'Мел',pure2:'Чистый',lava2:'Лава',freeze:'Замерзание',tepid:'Тёплый',
+comfort:'Комфорт',summer:'Лето',refresh:'Освежение',shade:'Тень',autumn:'Осень',thirst:'Жажда',
+drought:'Засуха',soak:'Пропитывание',humidity:'Влажность',solid:'Твёрдое',gentle:'Нежность',cushion:'Подушка',
+gravity:'Гравитация',swift:'Стремительность',rush:'Порыв',drift:'Дрейф',turtle2:'Черепаха',giant:'Гигант',
+skyscraper:'Небоскрёб',shallow:'Мелководье',low:'Низкий',brief:'Краткий',stumpy:'Коротыш',vast:'Простор',
+tight:'Тесный',surface:'Поверхность',antique:'Антиквариат',sprout:'Росток',tech:'Технология',tomorrow:'Завтра',
+today:'Сегодня',era:'Эра',eon:'Эон',toast:'Тост',soggy2:'Мокрый',mold2:'Плесень',stale2:'Чёрствый',
+bakery2:'Пекарня',sweet2:'Сладость',fluffy:'Пушистый',bake2:'Выпечка',aroma2:'Аромат',crumb2:'Крошка',
+jar2:'Банка',shop2:'Магазин',dilute2:'Разбавление',dissolve2:'Растворение',sweet3:'Сладость',blend2:'Смесь',
+grape2:'Виноград',vineyard2:'Виноградник',foam2:'Пена',brewery2:'Пивоварня',brew2:'Заваривание',ceremony2:'Церемония',
+bean2:'Боб',cafe2:'Кафе',bowl2:'Миска',feast2:'Пир',wilt2:'Увядание',wash2:'Мытьё',
+meal2:'Еда',pizzeria2:'Пиццерия',grill2:'Гриль',fastfood2:'Фастфуд',crispy2:'Хрустящее',
+italian2:'Итальянское',asian2:'Азиатское',ramen2:'Рамен',japanese2:'Японское',rich2:'Богатство',flip2:'Подбрасывание',
+wealth2:'Богатство',legend2:'Легенда',fortune2:'Удача',mystery2:'Тайна',museum2:'Музей',
+ancient2:'Древность',history2:'История',marriage2:'Брак',royal2:'Королевский',elegant2:'Элегантность',
+vehicle2:'Транспорт',clockwork2:'Механизм',bounce2:'Отскок',coil2:'Катушка',mechanism2:'Механизм',
+move2:'Движение',lift2:'Подъём',rope2:'Верёвка',crane2:'Кран',factory2:'Фабрика',spin2:'Вращение',
+industry2:'Промышленность',short2:'Короткое замыкание',circuit3:'Схема',signal2:'Сигнал',transmit2:'Передача',
+information2:'Информация',debug2:'Отладка',run2:'Запуск',program2:'Программа',break2:'Перерыв',
+exploit2:'Эксплойт',cyber2:'Кибер',spread2:'Распространение',airborne2:'Воздушный',pandemic2:'Пандемия',
+clean2:'Чистка',protect2:'Защита',security2:'Безопасность',evolve2:'Эволюция',mutate2:'Мутация',
+clone3:'Клон',grow2:'Рост',divide2:'Деление',organism2:'Организм',trait2:'Признак',species2:'Вид',
+copy2:'Копия',duplicate2:'Дубликат',adapt2:'Адаптация',biodiversity2:'Биоразнообразие',end2:'Конец',
+mass2:'Масса',paleontology2:'Палеонтология',preserve3:'Консервация',sticky2:'Липкость',asphalt2:'Асфальт',
+split2:'Расщепление',matter2:'Материя',molecule3:'Молекула',dissolve3:'Растворение',compound2:'Соединение',
+current2:'Ток',acid2:'Кислота',positive2:'Положительный',nucleus2:'Ядро',neutral2:'Нейтральный',
+stable2:'Стабильный',isotope2:'Изотоп',tiny2:'Крошечный',fundamental2:'Фундаментальный',proton2:'Протон',
+wave3:'Волна',ghost3:'Призрак',invisible2:'Невидимый',dark3:'Тьма',ionize2:'Ионизация',melt3:'Плавление',
+butterfly3:'Бабочка',war2:'Война',happy2:'Счастье',smile2:'Улыбка',laugh2:'Смех',
+celebration2:'Праздник',sigh2:'Вздох',depression2:'Депрессия',rage2:'Ярость',sweat2:'Пот',
+panic2:'Паника',terror2:'Ужас',faith3:'Вера',fantasy2:'Фантазия',imagination2:'Воображение',
+bed2:'Кровать',breathe2:'Дыхание',coma2:'Кома',amniotic2:'Амниотический',born2:'Рождённый',first2:'Первый',
+twins2:'Близнецы',apocalypse2:'Апокалипсис',wrinkle2:'Морщина',elder3:'Старейшина',teen2:'Подросток',
+work2:'Работа',ancestor2:'Предок',warm2:'Тепло',bath2:'Ванна',crawl2:'Ползание',cry2:'Плач',
+play2:'Игра',friend2:'Друг',rebel2:'Бунтарь',mood2:'Настроение',gang2:'Банда',legacy2:'Наследие',
+society2:'Общество',wild2:'Дикость',ecosystem2:'Экосистема',photosynthesize2:'Фотосинтез',ground3:'Земля',
+myth2:'Миф',monster2:'Монстр',arctic2:'Арктика',tropical2:'Тропики',humid2:'Влажность',equator2:'Экватор',
+sunrise2:'Рассвет',orient2:'Восток',sunset2:'Закат',occident2:'Запад',rise2:'Подъём',fall2:'Падение',
+sink2:'Погружение',descend2:'Спуск',counter2:'Счётчик',remain2:'Остаток',past2:'Прошлое',correct2:'Правильный',
+core2:'Ядро',middle2:'Середина',border2:'Граница',start2:'Начало',origin2:'Происхождение',final2:'Финал',
+silence2:'Тишина',halt2:'Остановка',dam2:'Плотина',wall2:'Стена',still2:'Покой',wait2:'Ожидание',
+rest2:'Отдых',archive2:'Архив',back2:'Назад',progress2:'Прогресс',advance2:'Продвижение',cycle2:'Цикл',
+circle2:'Круг',round2:'Раунд',infinity2:'Бесконечность'
+};
+
+const R={
+'air+earth':'sand','air+fire':'energy','air+water':'steam','earth+fire':'lava','earth+water':'mud','fire+water':'steam',
+'air+lava':'metal','earth+life':'plant','fire+ice':'water','fire+mud':'stone','fire+plant':'life','fire+sand':'glass',
+'ice+air':'snow','life+air':'bird','life+stone':'egg','life+water':'fish','metal+fire':'gold','mud+fire':'stone',
+'stone+air':'sand','stone+stone':'metal','energy+earth':'metal','energy+metal':'electricity','bird+fire':'phoenix',
+'fish+fire':'dragon','earth+life':'worm','air+wood':'leaf','earth+wood':'tree','fire+wood':'ash','water+wood':'mud',
+'air+plant':'seed','earth+plant':'tree','fire+seed':'mushroom','plant+plant':'flower','plant+water':'grass',
+'tree+tree':'forest','leaf+leaf':'grass','grass+grass':'forest','flower+flower':'garden','root+root':'tree',
+'mushroom+mushroom':'forest','cactus+cactus':'desert','vine+vine':'forest','air+rock':'sand','earth+rock':'stone',
+'fire+rock':'lava','rock+rock':'mountain','air+clay':'dust','clay+clay':'brick','clay+fire':'brick','brick+brick':'wall',
+'brick+fire':'cement','cement+cement':'concrete','concrete+fire':'marble','marble+marble':'palace',
+'air+diamond':'crystal','diamond+diamond':'treasure','earth+diamond':'emerald','fire+diamond':'ruby','water+diamond':'sapphire',
+'air+iron':'dust','earth+iron':'ore','fire+iron':'steel','iron+iron':'steel','steel+fire':'sword','steel+water':'shield',
+'copper+copper':'bronze','fire+copper':'bronze','fire+bronze':'gold','silver+silver':'jewelry','fire+silver':'gold',
+'air+oil':'smog','earth+oil':'tar','fire+oil':'gas','oil+oil':'plastic','gas+fire':'explosion','gas+gas':'storm',
+'coal+fire':'energy','coal+earth':'diamond','plastic+plastic':'toy','rubber+rubber':'ball','paper+paper':'book',
+'leather+leather':'bag','silk+silk':'dress','fire+meat':'cook','milk+fire':'cheese','milk+milk':'yogurt',
+'bread+fire':'toast','butter+butter':'cream','sugar+sugar':'candy','salt+salt':'preserve','honey+honey':'jar',
+'chocolate+chocolate':'bar','apple+apple':'orchard','banana+banana':'bunch','grape+grape':'bunch','berry+berry':'pie',
+'cat+cat':'kitten','dog+dog':'puppy','horse+horse':'herd','cow+cow':'herd','pig+pig':'herd','sheep+sheep':'flock',
+'chicken+chicken':'flock','duck+duck':'pond','rabbit+rabbit':'warren','wolf+wolf':'pack','bear+bear':'family',
+'lion+lion':'pride','tiger+tiger':'family','elephant+elephant':'herd','monkey+monkey':'troop','snake+snake':'nest',
+'frog+frog':'pond','turtle+turtle':'colony','whale+whale':'pod','ant+ant':'colony','bee+bee':'swarm',
+'butterfly+butterfly':'garden','spider+spider':'nest','crab+crab':'colony','shrimp+shrimp':'school','octopus+octopus':'reef',
+'air+sun':'light','earth+sun':'day','fire+sun':'supernova','water+sun':'steam','sun+sun':'solar',
+'air+moon':'night','earth+moon':'crater','fire+moon':'eclipse','water+moon':'tide','moon+moon':'lunar',
+'air+star':'shooting','earth+star':'meteor','fire+star':'supernova','water+star':'comet','star+star':'constellation',
+'air+planet':'atmosphere','earth+planet':'continent','fire+planet':'lava','water+planet':'ocean','planet+planet':'solar',
+'air+comet':'tail','earth+comet':'crater','fire+comet':'meteor','water+comet':'ice','comet+comet':'shower',
+'air+galaxy':'cosmos','earth+galaxy':'world','fire+galaxy':'quasar','water+galaxy':'nebula','galaxy+galaxy':'universe',
+'air+blackhole':'singularity','earth+blackhole':'collapse','fire+blackhole':'nothing','water+blackhole':'void','blackhole+blackhole':'bigbang',
+'air+nebula':'gas','earth+nebula':'life','fire+nebula':'star','water+nebula':'planet','nebula+nebula':'galaxy',
+'air+cloud':'wind','earth+cloud':'fog','fire+cloud':'steam','water+cloud':'rain','cloud+cloud':'storm',
+'air+rain':'wind','earth+rain':'mud','fire+rain':'steam','water+rain':'flood','rain+rain':'monsoon',
+'air+thunder':'boom','earth+thunder':'quake','fire+thunder':'lightning','water+thunder':'storm','thunder+thunder':'hurricane',
+'air+wind':'gale','earth+wind':'dust','fire+wind':'hot','water+wind':'breeze','wind+wind':'tornado',
+'air+tornado':'cyclone','earth+tornado':'debris','fire+tornado':'inferno','water+tornado':'waterspout','tornado+tornado':'twister',
+'air+hurricane':'storm','earth+hurricane':'erosion','fire+hurricane':'disaster','water+hurricane':'flood','hurricane+hurricane':'catastrophe',
+'air+fog':'haze','earth+fog':'damp','fire+fog':'steam','water+fog':'mist','fog+fog':'smog',
+'air+frost':'cold','earth+frost':'frozen','fire+frost':'ice','water+frost':'snow','frost+frost':'winter',
+'air+hail':'storm','earth+hail':'damage','fire+hail':'steam','water+hail':'ice','hail+hail':'blizzard',
+'air+mountain':'peak','earth+mountain':'rock','fire+mountain':'volcano','water+mountain':'river','mountain+mountain':'range',
+'air+volcano':'ash','earth+volcano':'lava','fire+volcano':'eruption','water+volcano':'steam','volcano+volcano':'chain',
+'air+cave':'echo','earth+cave':'stone','fire+cave':'hot','water+cave':'underground','cave+cave':'labyrinth',
+'air+river':'mist','earth+river':'valley','fire+river':'steam','water+river':'flood','river+river':'delta',
+'air+lake':'breeze','earth+lake':'shore','fire+lake':'hot','water+lake':'swim','lake+lake':'sea',
+'air+ocean':'breeze','earth+ocean':'island','fire+ocean':'steam','water+ocean':'wave','ocean+ocean':'world',
+'air+sea':'breeze','earth+sea':'beach','fire+sea':'steam','water+sea':'wave','sea+sea':'ocean',
+'air+island':'paradise','earth+island':'mountain','fire+island':'volcano','water+island':'beach','island+island':'archipelago',
+'air+desert':'wind','earth+desert':'sand','fire+desert':'dune','water+desert':'oasis','desert+desert':'sahara',
+'air+forest':'oxygen','earth+forest':'wood','fire+forest':'wildfire','water+forest':'rainforest','forest+forest':'jungle',
+'air+house':'draft','earth+house':'foundation','fire+house':'burn','water+house':'flood','house+house':'village',
+'air+castle':'tower','earth+castle':'stone','fire+castle':'burn','water+castle':'moat','castle+castle':'kingdom',
+'air+tower':'high','earth+tower':'stone','fire+tower':'burn','water+tower':'tank','tower+tower':'city',
+'air+bridge':'arch','earth+bridge':'stone','fire+bridge':'burn','water+bridge':'wet','bridge+bridge':'network',
+'air+road':'dust','earth+road':'dirt','fire+road':'hot','water+road':'slippery','road+road':'highway',
+'air+car':'fast','earth+car':'mud','fire+car':'burn','water+car':'rust','car+car':'traffic',
+'air+train':'fast','earth+train':'track','fire+train':'burn','water+train':'rust','train+train':'railway',
+'air+ship':'wind','earth+ship':'dock','fire+ship':'burn','water+ship':'sail','ship+ship':'fleet',
+'air+plane':'fly','earth+plane':'runway','fire+plane':'burn','water+plane':'crash','plane+plane':'airline',
+'air+rocket':'space','earth+rocket':'pad','fire+rocket':'launch','water+rocket':'splash','rocket+rocket':'mission',
+'air+sword':'swing','earth+sword':'bury','fire+sword':'hot','water+sword':'rust','sword+sword':'battle',
+'air+shield':'block','earth+shield':'bury','fire+shield':'hot','water+shield':'wet','shield+shield':'fortress',
+'air+bow':'shoot','earth+bow':'wood','fire+bow':'burn','water+bow':'wet','bow+bow':'archery',
+'air+hammer':'strike','earth+hammer':'forge','fire+hammer':'hot','water+hammer':'rust','hammer+hammer':'smith',
+'air+wand':'sparkle','earth+wand':'wood','fire+wand':'magic','water+wand':'wet','wand+wand':'spell',
+'air+potion':'fume','earth+potion':'bury','fire+potion':'explode','water+potion':'dilute','potion+potion':'elixir',
+'air+elixir':'breathe','earth+elixir':'poison','fire+elixir':'power','water+elixir':'heal','elixir+elixir':'immortal',
+'air+crystal':'shine','earth+crystal':'mine','fire+crystal':'glow','water+crystal':'clear','crystal+crystal':'prism',
+'air+orb':'float','earth+orb':'bury','fire+orb':'glow','water+orb':'reflect','orb+orb':'sphere',
+'air+scroll':'unroll','earth+scroll':'bury','fire+scroll':'burn','water+scroll':'wet','scroll+scroll':'library',
+'air+book':'read','earth+book':'bury','fire+book':'burn','water+book':'wet','book+book':'knowledge',
+'air+key':'unlock','earth+key':'bury','fire+key':'melt','water+key':'rust','key+key':'master',
+'air+lock':'click','earth+lock':'bury','fire+lock':'melt','water+lock':'rust','lock+lock':'vault',
+'air+chest':'open','earth+chest':'bury','fire+chest':'burn','water+chest':'wet','chest+chest':'treasure',
+'air+crown':'rule','earth+crown':'bury','fire+crown':'melt','water+crown':'rust','crown+crown':'empire',
+'air+music':'melody','earth+music':'rhythm','fire+music':'passion','water+music':'flow','music+music':'symphony',
+'air+art':'inspiration','earth+art':'sculpture','fire+art':'passion','water+art':'flow','art+art':'masterpiece',
+'air+magic':'wind','earth+magic':'nature','fire+magic':'power','water+magic':'heal','magic+magic':'wizard',
+'air+science':'discovery','earth+science':'nature','fire+science':'energy','water+science':'life','science+science':'technology',
+'air+time':'moment','earth+time':'age','fire+time':'heat','water+time':'flow','time+time':'eternity',
+'air+space':'universe','earth+space':'world','fire+space':'energy','water+space':'void','space+space':'cosmos',
+'air+void':'vacuum','earth+void':'hole','fire+void':'nothing','water+void':'empty','void+void':'abyss',
+'air+chaos':'tornado','earth+chaos':'quake','fire+chaos':'explosion','water+chaos':'storm','chaos+chaos':'entropy',
+'air+order':'pattern','earth+order':'crystal','fire+order':'structure','water+order':'flow','order+order':'harmony',
+'air+light':'ray','earth+light':'shadow','fire+light':'bright','water+light':'reflect','light+light':'sun',
+'air+dark':'night','earth+dark':'cave','fire+dark':'shadow','water+dark':'deep','dark+dark':'void',
+'air+soul':'ghost','earth+soul':'grave','fire+soul':'spirit','water+soul':'tear','soul+soul':'afterlife',
+'air+blood':'scent','earth+blood':'bury','fire+blood':'burn','water+blood':'dilute','blood+blood':'family',
+'air+bone':'dry','earth+bone':'fossil','fire+bone':'ash','water+bone':'bleach','bone+bone':'skeleton',
+'air+heart':'breath','earth+heart':'life','fire+heart':'passion','water+heart':'love','heart+heart':'soul',
+'air+brain':'dream','earth+brain':'memory','fire+brain':'idea','water+brain':'thought','brain+brain':'mind',
+'air+eye':'vision','earth+eye':'blind','fire+eye':'see','water+eye':'tear','eye+eye':'sight',
+'air+hand':'touch','earth+hand':'dirty','fire+hand':'burn','water+hand':'wet','hand+hand':'clap',
+'air+foot':'step','earth+foot':'dirty','fire+foot':'burn','water+foot':'wet','foot+foot':'walk',
+'air+wing':'fly','earth+wing':'feather','fire+wing':'burn','water+wing':'wet','wing+wing':'flight',
+'air+feather':'float','earth+feather':'down','fire+feather':'burn','water+feather':'wet','feather+feather':'pillow',
+'air+fur':'fluffy','earth+fur':'dirty','fire+fur':'burn','water+fur':'wet','fur+fur':'coat',
+'air+scale':'shine','earth+scale':'armor','fire+scale':'melt','water+scale':'wet','scale+scale':'dragon',
+'air+shell':'echo','earth+shell':'sand','fire+shell':'cook','water+shell':'wet','shell+shell':'beach',
+'air+horn':'sound','earth+horn':'ivory','fire+horn':'melt','water+horn':'wet','horn+horn':'trumpet',
+'air+claw':'sharp','earth+claw':'scratch','fire+claw':'burn','water+claw':'wet','claw+claw':'predator',
+'air+fang':'sharp','earth+fang':'bite','fire+fang':'burn','water+fang':'wet','fang+fang':'vampire',
+'air+web':'fly','earth+web':'trap','fire+web':'burn','water+web':'wet','web+web':'spider',
+'air+nest':'bird','earth+nest':'home','fire+nest':'burn','water+nest':'wet','nest+nest':'colony',
+'air+hive':'buzz','earth+hive':'honey','fire+hive':'burn','water+hive':'wet','hive+hive':'swarm',
+'air+dust':'wind','earth+dust':'dirt','fire+dust':'ash','water+dust':'mud','dust+dust':'sand',
+'air+ash':'smoke','earth+ash':'fertilizer','fire+ash':'nothing','water+ash':'lye','ash+ash':'volcano',
+'air+smoke':'haze','earth+smoke':'soot','fire+smoke':'flame','water+smoke':'steam','smoke+smoke':'fog',
+'air+flame':'heat','earth+flame':'ash','fire+flame':'inferno','water+flame':'steam','flame+flame':'fire',
+'air+spark':'lightning','earth+spark':'stone','fire+spark':'ignite','water+spark':'fizzle','spark+spark':'fire',
+'air+glow':'aurora','earth+glow':'crystal','fire+glow':'bright','water+glow':'biolum','glow+glow':'light',
+'air+shadow':'silhouette','earth+shadow':'shade','fire+shadow':'dark','water+shadow':'reflection','shadow+shadow':'night',
+'air+ghost':'haunt','earth+ghost':'grave','fire+ghost':'spirit','water+ghost':'ectoplasm','ghost+ghost':'poltergeist',
+'air+zombie':'groan','earth+zombie':'bury','fire+zombie':'burn','water+zombie':'drown','zombie+zombie':'horde',
+'air+vampire':'bat','earth+vampire':'coffin','fire+vampire':'burn','water+vampire':'drown','vampire+vampire':'clan',
+'air+witch':'fly','earth+witch':'cauldron','fire+witch':'burn','water+witch':'drown','witch+witch':'coven',
+'air+wizard':'wind','earth+wizard':'earthquake','fire+wizard':'fireball','water+wizard':'heal','wizard+wizard':'archmage',
+'air+fairy':'fly','earth+fairy':'flower','fire+fairy':'sparkle','water+fairy':'tear','fairy+fairy':'garden',
+'air+angel':'heaven','earth+angel':'miracle','fire+angel':'holy','water+angel':'bless','angel+angel':'divine',
+'air+demon':'possess','earth+demon':'underworld','fire+demon':'hell','water+demon':'drown','demon+demon':'legion',
+'air+god':'thunder','earth+god':'creation','fire+god':'divine','water+god':'flood','god+god':'pantheon',
+'air+king':'crown','earth+king':'throne','fire+king':'rule','water+king':'drown','king+king':'empire',
+'air+queen':'crown','earth+queen':'throne','fire+queen':'rule','water+queen':'drown','queen+queen':'kingdom',
+'air+knight':'charge','earth+knight':'armor','fire+knight':'burn','water+knight':'rust','knight+knight':'order',
+'air+warrior':'victory','earth+warrior':'battle','fire+warrior':'burn','water+warrior':'wet','warrior+warrior':'army',
+'air+mage':'wind','earth+mage':'earthquake','fire+mage':'fireball','water+mage':'heal','mage+mage':'archmage',
+'air+healer':'breathe','earth+healer':'herb','fire+healer':'burn','water+healer':'heal','healer+healer':'hospital',
+'air+farmer':'wind','earth+farmer':'crop','fire+farmer':'burn','water+farmer':'wet','farmer+farmer':'village',
+'air+city':'skyline','earth+city':'build','fire+city':'burn','water+city':'flood','city+city':'metropolis',
+'air+village':'peace','earth+village':'farm','fire+village':'burn','water+village':'flood','village+village':'town',
+'air+farm':'wind','earth+farm':'crop','fire+farm':'burn','water+farm':'irrigate','farm+farm':'agriculture',
+'air+mine':'dust','earth+mine':'ore','fire+mine':'burn','water+mine':'flood','mine+mine':'quarry',
+'air+market':'bustle','earth+market':'trade','fire+market':'burn','water+market':'wet','market+market':'economy',
+'air+temple':'pray','earth+temple':'stone','fire+temple':'burn','water+temple':'flood','temple+temple':'religion',
+'air+church':'pray','earth+church':'stone','fire+church':'burn','water+church':'flood','church+church':'faith',
+'air+school':'learn','earth+school':'build','fire+school':'burn','water+school':'flood','school+school':'education',
+'air+library':'read','earth+library':'build','fire+library':'burn','water+library':'flood','library+library':'wisdom',
+'air+lab':'experiment','earth+lab':'build','fire+lab':'burn','water+lab':'flood','lab+lab':'science',
+'air+cake':'fluffy','earth+cake':'sweet','fire+cake':'burn','water+cake':'wet','cake+cake':'party',
+'air+pie':'aroma','earth+pie':'bake','fire+pie':'burn','water+pie':'wet','pie+pie':'bakery',
+'air+cookie':'sweet','earth+cookie':'crumb','fire+cookie':'burn','water+cookie':'soggy','cookie+cookie':'jar',
+'air+candy':'sweet','earth+candy':'bury','fire+candy':'melt','water+candy':'dissolve','candy+candy':'shop',
+'air+juice':'fresh','earth+juice':'fruit','fire+juice':'boil','water+juice':'dilute','juice+juice':'blend',
+'air+wine':'aroma','earth+wine':'grape','fire+wine':'burn','water+wine':'dilute','wine+wine':'vineyard',
+'air+coffee':'aroma','earth+coffee':'bean','fire+coffee':'burn','water+coffee':'brew','coffee+coffee':'cafe',
+'air+soup':'aroma','earth+soup':'bowl','fire+soup':'boil','water+soup':'dilute','soup+soup':'feast',
+'air+pizza':'aroma','earth+pizza':'bake','fire+pizza':'burn','water+pizza':'soggy','pizza+pizza':'pizzeria',
+'air+burger':'aroma','earth+burger':'grill','fire+burger':'burn','water+burger':'soggy','burger+burger':'fastfood',
+'air+pasta':'aroma','earth+pasta':'wheat','fire+pasta':'burn','water+pasta':'boil','pasta+pasta':'italian',
+'air+rice':'aroma','earth+rice':'paddy','fire+rice':'burn','water+rice':'boil','rice+rice':'asian',
+'air+sushi':'fresh','earth+sushi':'rice','fire+sushi':'burn','water+sushi':'raw','sushi+sushi':'japanese',
+'air+coin':'flip','earth+coin':'bury','fire+coin':'melt','water+coin':'rust','coin+coin':'wealth',
+'air+gem':'sparkle','earth+gem':'mine','fire+gem':'melt','water+gem':'shine','gem+gem':'jewelry',
+'air+treasure':'legend','earth+treasure':'bury','fire+treasure':'burn','water+treasure':'wet','treasure+treasure':'fortune',
+'air+ring':'shine','earth+ring':'bury','fire+ring':'melt','water+ring':'rust','ring+ring':'marriage',
+'air+wheel':'spin','earth+wheel':'mud','fire+wheel':'burn','water+wheel':'rust','wheel+wheel':'vehicle',
+'air+gear':'turn','earth+gear':'machine','fire+gear':'melt','water+gear':'rust','gear+gear':'clockwork',
+'air+engine':'power','earth+engine':'build','fire+engine':'burn','water+engine':'rust','engine+engine':'factory',
+'air+battery':'charge','earth+battery':'bury','fire+battery':'explode','water+battery':'short','battery+battery':'power',
+'air+wire':'spark','earth+wire':'bury','fire+wire':'burn','water+wire':'short','wire+wire':'circuit',
+'air+computer':'data','earth+computer':'build','fire+computer':'burn','water+computer':'short','computer+computer':'network',
+'air+phone':'signal','earth+phone':'build','fire+phone':'burn','water+phone':'short','phone+phone':'communication',
+'air+robot':'ai','earth+robot':'build','fire+robot':'burn','water+robot':'rust','robot+robot':'army',
+'air+internet':'connect','earth+internet':'build','fire+internet':'burn','water+internet':'flood','internet+internet':'web',
+'air+dna':'mutate','earth+dna':'evolve','fire+dna':'burn','water+dna':'life','dna+dna':'clone',
+'air+atom':'gas','earth+atom':'matter','fire+atom':'burn','water+atom':'split','atom+atom':'molecule',
+'air+plasma':'energy','earth+plasma':'matter','fire+plasma':'burn','water+plasma':'ionize','plasma+plasma':'star',
+'air+fusion':'sun','earth+fusion':'energy','fire+fusion':'burn','water+fusion':'melt','fusion+fusion':'supernova',
+'air+love':'butterfly','earth+love':'heart','fire+love':'passion','water+love':'tear','love+love':'marriage',
+'air+hate':'wind','earth+hate':'stone','fire+hate':'anger','water+hate':'tear','hate+hate':'war',
+'air+joy':'laugh','earth+joy':'smile','fire+joy':'happy','water+joy':'tear','joy+joy':'celebration',
+'air+sad':'sigh','earth+sad':'rain','fire+sad':'burn','water+sad':'tear','sad+sad':'depression',
+'air+anger':'storm','earth+anger':'quake','fire+anger':'burn','water+anger':'steam','anger+anger':'rage',
+'air+fear':'panic','earth+fear':'shake','fire+fear':'burn','water+fear':'sweat','fear+fear':'terror',
+'air+hope':'dream','earth+hope':'seed','fire+hope':'light','water+hope':'tear','hope+hope':'faith',
+'air+dream':'fantasy','earth+dream':'night','fire+dream':'burn','water+dream':'sleep','dream+dream':'imagination',
+'air+sleep':'breathe','earth+sleep':'bed','fire+sleep':'warm','water+sleep':'wet','sleep+sleep':'coma',
+'air+wake':'breathe','earth+wake':'rise','fire+wake':'bright','water+wake':'splash','wake+wake':'morning',
+'air+birth':'first','earth+birth':'born','fire+birth':'life','water+birth':'amniotic','birth+birth':'twins',
+'air+death':'ghost','earth+death':'bury','fire+death':'burn','water+death':'drown','death+death':'apocalypse',
+'air+human':'breathe','earth+human':'walk','fire+human':'burn','water+human':'swim','human+human':'society',
+'air+animal':'fly','earth+animal':'wild','fire+animal':'burn','water+animal':'swim','animal+animal':'ecosystem',
+'air+machine':'power','earth+machine':'build','fire+machine':'burn','water+machine':'rust','machine+machine':'factory',
+'sand+wind':'duststorm','sand+water':'beach','sand+earth':'dune','sand+plant':'cactus','sand+stone':'cliff',
+'sand+mountain':'canyon','sand+rain':'mud','sand+sun':'desert','sand+storm':'sandstorm',
+'wind+mountain':'avalanche','wind+rock':'erosion','wind+stone':'sand','wind+water':'wave',
+'wind+desert':'sandstorm','wind+forest':'breeze','wind+ocean':'wave','wind+sea':'wave','wind+dune':'sandstorm',
+'wind+canyon':'whirlwind','wind+cliff':'gale',
+'water+sand':'beach','water+rock':'erosion','water+mountain':'river','water+volcano':'steam',
+'water+river':'flood','water+ocean':'tide','water+sea':'wave','water+island':'beach',
+'water+desert':'oasis','water+forest':'swamp','water+mountain':'waterfall','water+cliff':'waterfall','water+canyon':'river',
+'water+wave':'tsunami','water+storm':'flood','water+hurricane':'tsunami','water+tornado':'waterspout','water+earthquake':'tsunami',
+'earth+mountain':'rock','earth+volcano':'lava','earth+river':'valley','earth+ocean':'continent','earth+sea':'land',
+'earth+island':'mountain','earth+desert':'dune','earth+forest':'soil','earth+cliff':'canyon','earth+dune':'desert',
+'earth+beach':'sand','earth+wave':'shore','earth+storm':'earthquake','earth+hurricane':'erosion','earth+tornado':'earthquake',
+'fire+mountain':'volcano','fire+volcano':'eruption','fire+river':'steam','fire+ocean':'steam','fire+sea':'steam',
+'fire+island':'volcano','fire+desert':'dune','fire+forest':'wildfire','fire+cliff':'lava','fire+wave':'steam',
+'fire+storm':'lightning','fire+hurricane':'disaster','fire+tornado':'inferno',
+'air+mountain':'peak','air+volcano':'ash','air+river':'mist','air+ocean':'breeze','air+sea':'breeze',
+'air+island':'paradise','air+desert':'wind','air+forest':'oxygen','air+cliff':'wind','air+dune':'sand',
+'air+beach':'breeze','air+wave':'spray','air+storm':'hurricane','air+hurricane':'cyclone','air+tornado':'twister',
+'coral+water':'reef','pearl+pearl':'necklace','wave+water':'tsunami','wave+wave':'ocean','moss+moss':'forest',
+'fern+fern':'forest','bamboo+bamboo':'forest','palm+palm':'beach','pine+pine':'forest','oak+oak':'forest',
+'maple+maple':'forest','pebble+pebble':'gravel','gravel+gravel':'road','boulder+boulder':'mountain',
+'geode+geode':'treasure','quartz+quartz':'crystal','obsidian+obsidian':'blade','basalt+basalt':'column',
+'granite+granite':'monument','chalk+chalk':'board','flint+flint':'fire','slate+slate':'roof'
+};
+
+const R2={};
+for(const k in R){
+    const r=R[k];
+    if(E[r]!==undefined && N[r]!==undefined){
+        R2[k]=r;
+    }
+}
+
+// ===== СОХРАНЕНИЕ ПРОГРЕССА =====
+const SAVE_KEY = 'alchemist_save_v1';
+const BASE_ELEMENTS = ['fire','water','earth','air'];
+
+let discovered = new Set(BASE_ELEMENTS);
+let discoveredR = new Set();
+let recent = [...BASE_ELEMENTS];
+let s1=null,s2=null,result=null,failT=null;
+
+function saveGame(){
+    try{
+        const data = {
+            d: [...discovered],
+            r: [...discoveredR],
+            rec: recent.slice(-50) // последние 50, чтобы не раздувать
+        };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    }catch(e){}
+}
+
+function loadGame(){
+    try{
+        const raw = localStorage.getItem(SAVE_KEY);
+        if(!raw) return false;
+        const data = JSON.parse(raw);
+        if(data.d && Array.isArray(data.d)){
+            discovered = new Set(data.d.filter(x => E[x] && N[x]));
+            // Убедимся что базовые элементы есть
+            BASE_ELEMENTS.forEach(x => discovered.add(x));
+        }
+        if(data.r && Array.isArray(data.r)){
+            discoveredR = new Set(data.r);
+        }
+        if(data.rec && Array.isArray(data.rec)){
+            recent = data.rec.filter(x => discovered.has(x));
+            if(recent.length === 0) recent = [...BASE_ELEMENTS];
+        }
+        return true;
+    }catch(e){
+        return false;
+    }
+}
+
+function resetProgress(){
+    if(!confirm('Сбросить весь прогресс?')) return;
+    localStorage.removeItem(SAVE_KEY);
+    discovered = new Set(BASE_ELEMENTS);
+    discoveredR = new Set();
+    recent = [...BASE_ELEMENTS];
+    s1=null;s2=null;result=null;
+    document.getElementById('victoryScreen').style.display='none';
+    renderAll();
+}
+
+document.getElementById('resetIcon').onclick = resetProgress;
+
+function rk(a,b){return[a,b].sort().join('+')}
+
+function init(){
+    loadGame();
+    document.getElementById('totalElements').textContent = Object.keys(E).length;
+    renderAll();
+}
+
+function renderAll(){
+    document.getElementById('discoveryCount').textContent = discovered.size;
+    renderScroll();
+    renderGrid();
+    updateSlots();
+}
+
+function renderScroll(){
+    const sb=document.getElementById('scrollBar');sb.innerHTML='';
+    [...recent].reverse().slice(0,20).forEach(t=>{
+        if(!E[t]) return;
+        const d=document.createElement('div');d.className='scrollItem';
+        d.innerHTML=`<div class="scrollIcon">${E[t]}</div>`;
+        d.onclick=()=>add(t);sb.appendChild(d);
+    });
+}
+
+function renderGrid(){
+    const g=document.getElementById('elementGrid');g.innerHTML='';
+    const basic=['fire','water','earth','air'];
+    const all=[...discovered].sort((a,b)=>{
+        const ai=basic.indexOf(a),bi=basic.indexOf(b);
+        if(ai!==-1&&bi!==-1)return ai-bi;
+        if(ai!==-1)return-1;if(bi!==-1)return 1;
+        return (N[a]||a).localeCompare(N[b]||b,'ru');
+    });
+    all.forEach(t=>{
+        const c=document.createElement('div');c.className='elementCard';c.id='c-'+t;
+        c.innerHTML=`<div class="elementIcon">${E[t]||'❓'}</div><div class="elementName">${N[t]||t}</div>`;
+        c.onclick=()=>add(t);g.appendChild(c);
+    });
+}
+
+function add(t){
+    clearTimeout(failT);clearFail();
+    if(result){claim();return;}
+    if(!s1)s1=t;else if(!s2)s2=t;else{s1=t;s2=null;}
+    updateSlots();auto();
+}
+
+function updateSlots(){
+    const a=document.getElementById('slot1'),b=document.getElementById('slot2');
+    if(s1){a.textContent=E[s1]||'❓';a.classList.remove('empty','fail');}
+    else{a.textContent='+';a.classList.add('empty');a.classList.remove('fail');}
+    if(s2){b.textContent=E[s2]||'❓';b.classList.remove('empty','fail');}
+    else{b.textContent='+';b.classList.add('empty');b.classList.remove('fail');}
+}
+
+function auto(){
+    if(s1&&s2){
+        const k=rk(s1,s2),r=R2[k];
+        if(r){
+            result=r;
+            const rs=document.getElementById('resultSlot');
+            rs.textContent=E[r]||'❓';rs.classList.remove('empty');
+            setTimeout(claim,400);
+        }else{
+            const a=document.getElementById('slot1'),b=document.getElementById('slot2');
+            a.classList.add('fail');b.classList.add('fail');
+            failT=setTimeout(()=>{s1=null;s2=null;clearFail();updateSlots();},500);
+        }
+    }else clearRes();
+}
+
+function clearFail(){
+    document.getElementById('slot1').classList.remove('fail');
+    document.getElementById('slot2').classList.remove('fail');
+}
+
+function clearRes(){
+    result=null;
+    const rs=document.getElementById('resultSlot');
+    rs.textContent='⚗️';rs.classList.add('empty');
+}
+
+document.getElementById('resultSlot').onclick=()=>{if(result)claim();};
+document.getElementById('slot1').onclick=()=>{if(result){claim();return;}s1=null;clearRes();updateSlots();};
+document.getElementById('slot2').onclick=()=>{if(result){claim();return;}s2=null;clearRes();updateSlots();};
+
+function claim(){
+    const k=rk(s1,s2);
+    if(!discoveredR.has(k)){
+        discoveredR.add(k);
+        discovered.add(result);
+        recent.push(result);
+        saveGame(); // сохраняем после каждого открытия
+        setTimeout(()=>{
+            renderAll();
+            const c=document.getElementById('c-'+result);
+            if(c){c.classList.add('new');setTimeout(()=>c.classList.remove('new'),1000);}
+            checkWin();
+        },200);
+    }
+    s1=null;s2=null;clearRes();updateSlots();
+}
+
+function checkWin(){
+    if(discovered.size>=Object.keys(E).length){
+        setTimeout(()=>{document.getElementById('victoryScreen').style.display='flex';},600);
+    }
+}
+
+init();
+</script>
+</body>
+</html>
